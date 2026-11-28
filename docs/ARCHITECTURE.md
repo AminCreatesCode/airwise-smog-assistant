@@ -29,6 +29,7 @@ app/
   config.py      frozen dataclass built from environment variables
   schemas.py     enums and Pydantic request/response models
   cache.py       tiny TTL cache (no dependency)
+  errors.py      domain exceptions for external data clients
   geocoding.py   city -> place (Open-Meteo geocoding)
   aqi_client.py  hourly PM2.5/PM10 (Open-Meteo air quality)
   aqi.py         pure: CPCB sub-index, band, trailing mean, windows
