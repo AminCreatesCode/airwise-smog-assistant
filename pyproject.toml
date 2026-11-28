@@ -1,3 +1,15 @@
+[project]
+name = "airwise-smog-assistant"
+version = "0.1.0"
+requires-python = ">=3.11"
+dependencies = [
+    "fastapi>=0.115,<1",
+    "uvicorn[standard]>=0.34,<1",
+    "httpx>=0.28,<1",
+    "pydantic>=2.10,<3",
+    "google-genai>=1.0,<2",
+]
+
 [tool.ruff]
 line-length = 100
 target-version = "py311"
@@ -9,3 +21,6 @@ ignore = ["E501", "UP042"]
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
 testpaths = ["tests"]
+
+[tool.vercel]
+entrypoint = "app.main:app"
