@@ -195,6 +195,31 @@ def test_plan_endpoint_maps_upstream_error_without_details() -> None:
     assert "Traceback" not in response.text
 
 
+def test_plan_endpoint_rejects_series_without_usable_readings() -> None:
+    class NoUsableAirDataSource:
+        async def __call__(self, lat: float, lon: float) -> HourlySeries:
+            return HourlySeries(
+                tuple(
+                    HourlyReading(datetime(1970, 1, 1) + timedelta(hours=index), None, None)
+                    for index in range(2)
+                ),
+                "UTC",
+            )
+
+    client = _client()
+    client.app.state.planner_dependencies = PlannerDependencies(
+        place_finder=FakePlaceFinder(),
+        air_data_source=NoUsableAirDataSource(),
+        llm_client=None,
+        settings=Settings(),
+    )
+
+    response = client.post("/api/plan", json=_request())
+
+    assert response.status_code == 502
+    assert response.json()["error"]["code"] == "air_data_unavailable"
+
+
 def test_plan_endpoint_maps_unexpected_error_without_details(caplog) -> None:
     class FailedPlaceFinder:
         async def __call__(self, city: str) -> Place:

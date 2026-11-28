@@ -65,9 +65,12 @@ Validation errors return 422, unknown cities 404, upstream data failures 502, ra
 429, and unexpected errors a generic 500 response. Schemas are in `docs/ARCHITECTURE.md`.
 
 ## Testing
-Install `requirements-dev.txt` and run `pytest`. Tests cover AQI calculations, caching,
-external-client parsing and failures, LLM validation and fallback, API responses, input
-validation, rate limiting, and security headers.
+Install the development dependencies with
+`pip install -r requirements-dev.txt`, then run `pytest`.
+For a coverage report, run `pytest --cov=app --cov-report=term-missing`.
+Tests cover AQI calculations, golden rules scenarios, action-catalog consistency,
+deterministic selection, caching, external-client parsing and failures, LLM validation
+and fallback, API responses, input validation, rate limiting, and security headers.
 
 ## Security
 - Secrets only via environment variables. `.env` is git-ignored.

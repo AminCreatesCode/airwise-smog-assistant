@@ -7,9 +7,11 @@ from app.catalog import CATALOG
 from app.llm import (
     LLM_CACHE,
     GeminiClient,
+    NullClient,
     build_payload,
     compose_sections,
     generate_llm_result,
+    make_gemini_client,
     parse_and_validate,
 )
 
@@ -175,3 +177,55 @@ async def test_generate_llm_result_partial_and_complete(selected_actions):
     advice_reasons = {action_id: "Because AQI is Poor" for action_id in ids}
     sections = compose_sections(selected_actions, result.items, advice_reasons)
     assert {item["action_id"] for section in sections.values() for item in section} == set(ids)
+
+
+@pytest.mark.parametrize(
+    "raw",
+    [
+        "[]",
+        '{"summary":"No items","items":null}',
+        '{"summary":"Bad","items":[null,"bad"]}',
+    ],
+)
+def test_parse_and_validate_non_object_shapes(raw, selected_actions):
+    ids = [action.action_id for actions in selected_actions.values() for action in actions]
+    valid, missing = parse_and_validate(raw, ids)
+    assert valid == []
+    assert set(missing) == set(ids)
+
+
+def test_build_payload_handles_object_windows_and_make_gemini_client_falls_back():
+    window = SimpleNamespace(start_hour=6, end_hour=8)
+    payload = build_payload(
+        location=SimpleNamespace(name="Delhi", region="Delhi", country="India"),
+        aqi=120,
+        band=SimpleNamespace(value="moderate"),
+        risk=SimpleNamespace(label="Elevated"),
+        household=SimpleNamespace(
+            has_children=False,
+            has_elderly=True,
+            has_pregnant=False,
+            has_respiratory_or_heart_condition=True,
+        ),
+        lifestyle=SimpleNamespace(
+            commute_mode="public_transport",
+            cooking_fuel="lpg",
+            has_purifier=False,
+            budget="medium",
+        ),
+        windows=SimpleNamespace(best=window, worst=None),
+        actions=[CATALOG["check_aqi_before_outdoor"]],
+    )
+    assert payload["location"] == "Delhi, Delhi, India"
+    assert payload["windows"] == {"best": "06:00-08:00", "worst": None}
+    assert payload["household"] == ["elderly", "respiratory_or_heart_condition"]
+
+    from app.config import Settings
+
+    assert isinstance(make_gemini_client(Settings()), NullClient)
+
+
+@pytest.mark.asyncio
+async def test_generate_llm_result_without_client_is_rules_fallback():
+    result = await generate_llm_result(None, {}, ["check_aqi_before_outdoor"])
+    assert result.generated_by == "rules_fallback"
