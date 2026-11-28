@@ -7,12 +7,13 @@ from time import time
 import pytest
 from fastapi.testclient import TestClient
 
+from app import main as app_main
 from app.aqi_client import HourlyReading, HourlySeries
 from app.catalog import CATALOG
 from app.config import Settings
 from app.errors import CityNotFound, UpstreamError
 from app.geocoding import Place
-from app.llm import LLM_CACHE, LLMClient
+from app.llm import LLM_CACHE, GeminiClient, LLMClient
 from app.main import create_app
 from app.planner import PlannerDependencies
 from app.security import SlidingWindowRateLimiter
@@ -92,6 +93,29 @@ def test_index_serves_household_risk_label_and_frontend_assets() -> None:
     assert "Risk for your household" in page.text
     assert client.get("/static/style.css").status_code == 200
     assert client.get("/static/app.js").status_code == 200
+
+
+def test_create_app_configures_gemini_client_from_settings(monkeypatch) -> None:
+    from google import genai
+
+    settings = Settings(gemini_api_key="test-key", llm_model="test-model")
+    client_config: dict[str, object] = {}
+
+    class FakeSDKClient:
+        def __init__(self, *, api_key: str, http_options: object) -> None:
+            client_config["api_key"] = api_key
+            client_config["http_options"] = http_options
+            self.models = object()
+
+    monkeypatch.setattr(app_main, "get_settings", lambda: settings)
+    monkeypatch.setattr(genai, "Client", FakeSDKClient)
+
+    application = app_main.create_app()
+
+    assert isinstance(application.state.planner_dependencies.llm_client, GeminiClient)
+    assert application.state.planner_dependencies.settings is settings
+    assert client_config["api_key"] == "test-key"
+    assert application.state.planner_dependencies.llm_client._model == "test-model"
 
 
 @pytest.fixture(autouse=True)

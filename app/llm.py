@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import hashlib
 import json
+import logging
 import re
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
@@ -36,6 +37,7 @@ LLM_CACHE_TTL_SECONDS = 900
 LOW_TEMPERATURE = 0.3
 URL_SCHEME_RE = re.compile(r"https?://", re.IGNORECASE)
 MARKUP_RE = re.compile(r"[<>]")
+logger = logging.getLogger(__name__)
 
 
 class LLMClient(Protocol):
@@ -334,6 +336,22 @@ class LLMResult:
 LLM_CACHE = TTLCache[str, LLMResult](LLM_CACHE_TTL_SECONDS)
 
 
+def _http_status_code(exc: Exception) -> int | None:
+    """Return a numeric HTTP status from common client exception attributes."""
+    status_code = getattr(exc, "status_code", None)
+    if status_code is None:
+        status_code = getattr(exc, "code", None)
+    if status_code is None:
+        response = getattr(exc, "response", None)
+        status_code = getattr(response, "status_code", None)
+    if status_code is None:
+        response = getattr(exc, "resp", None)
+        status_code = getattr(response, "status", None)
+    return (
+        status_code if isinstance(status_code, int) and not isinstance(status_code, bool) else None
+    )
+
+
 async def generate_llm_result(
     client: LLMClient | None,
     payload: dict[str, Any],
@@ -367,7 +385,12 @@ async def generate_llm_result(
             else:
                 generated_by = "rules_fallback"
             result = LLMResult(parsed_summary, valid, missing, generated_by)
-        except Exception:
+        except Exception as exc:
+            logger.warning(
+                "LLM generation failed exception_class=%s http_status=%s",
+                type(exc).__name__,
+                _http_status_code(exc),
+            )
             result = LLMResult("", [], list(selected_ids), "rules_fallback")
     if cache_key:
         LLM_CACHE.set(cache_key, result)

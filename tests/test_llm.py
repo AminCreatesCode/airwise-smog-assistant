@@ -1,4 +1,5 @@
 import asyncio
+import logging
 from types import SimpleNamespace
 
 import pytest
@@ -153,6 +154,28 @@ async def test_generate_llm_result_timeout_falls_back(selected_actions):
     result = await generate_llm_result(client, {}, ids)
     assert result.generated_by == "rules_fallback"
     assert result.missing_ids == ids
+
+
+@pytest.mark.asyncio
+async def test_generate_llm_result_logs_only_exception_class_and_http_status(
+    selected_actions, caplog
+):
+    class FailedLLMError(Exception):
+        response = SimpleNamespace(status_code=503, text="private response text")
+
+    client = FakeLLMClient()
+    client.error = FailedLLMError("private key and request data")
+    ids = [action.action_id for actions in selected_actions.values() for action in actions]
+
+    with caplog.at_level(logging.WARNING, logger="app.llm"):
+        result = await generate_llm_result(client, {"private": "request data"}, ids)
+
+    assert result.generated_by == "rules_fallback"
+    assert "exception_class=FailedLLMError" in caplog.text
+    assert "http_status=503" in caplog.text
+    assert "private key" not in caplog.text
+    assert "request data" not in caplog.text
+    assert "private response text" not in caplog.text
 
 
 @pytest.mark.asyncio
