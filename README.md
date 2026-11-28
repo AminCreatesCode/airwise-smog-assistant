@@ -4,7 +4,7 @@ AirWise gives families a plan for severe winter smog: a daily routine, indoor ai
 and sustainable alternatives, tailored to their city and lifestyle, with the direct impact
 of every choice explained.
 
-**Challenge vertical:** [FILL: exact vertical name from the challenge dashboard]
+**Challenge vertical:** Urban air pollution and severe winter smog in Indian cities
 **Persona:** A family of four in an Indian city in winter (school-going child, elderly parent
 with a respiratory condition, two-wheeler or car commute, LPG cooking, no purifier, modest
 budget), and the housing society or school that wants shared, low-cost actions.
