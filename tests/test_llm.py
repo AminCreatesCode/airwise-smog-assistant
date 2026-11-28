@@ -172,5 +172,6 @@ async def test_generate_llm_result_partial_and_complete(selected_actions):
     complete = FakeLLMClient(json.dumps({"summary": "Complete", "items": complete_items}))
     result = await generate_llm_result(complete, {}, ids)
     assert result.generated_by == "llm"
-    sections = compose_sections(selected_actions, result.items)
+    advice_reasons = {action_id: "Because AQI is Poor" for action_id in ids}
+    sections = compose_sections(selected_actions, result.items, advice_reasons)
     assert {item["action_id"] for section in sections.values() for item in section} == set(ids)

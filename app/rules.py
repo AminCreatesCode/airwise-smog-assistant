@@ -9,6 +9,8 @@ from app.schemas import Band, PlanRequest
 SECTION_CAPS = {"daily_routine": 5, "indoor": 5, "alternatives": 4}
 IMPACT_ORDER = {"high": 0, "medium": 1, "low": 2}
 PINNED = {"s1": "combustion_ventilation_safety", "r8": "follow_medical_plan"}
+COMMUNITY_ACTIONS = {"community_buddy_system", "report_pollution_sources"}
+COMMUNITY_ACTION_MIN_BAND = 3
 
 
 def _profile_value(profile: Any, key: str, default: Any = None) -> Any:
@@ -244,7 +246,27 @@ def select_actions(context: Mapping[str, Any]) -> dict[str, list[Action]]:
         )
         pinned.sort(key=lambda action: list(CATALOG).index(action.action_id))
         ordered = pinned + rest
-        result[category] = ordered[: SECTION_CAPS[category]]
+        capped = ordered[: SECTION_CAPS[category]]
+        if (
+            category == "alternatives"
+            and context["band_index"] >= COMMUNITY_ACTION_MIN_BAND
+            and not any(action.action_id in COMMUNITY_ACTIONS for action in capped)
+        ):
+            required_action = next(
+                (action for action in ordered if action.action_id in COMMUNITY_ACTIONS),
+                None,
+            )
+            replace_index = next(
+                (
+                    index
+                    for index in range(len(capped) - 1, -1, -1)
+                    if capped[index].action_id not in pinned_ids
+                ),
+                None,
+            )
+            if required_action is not None and replace_index is not None:
+                capped[replace_index] = required_action
+        result[category] = capped
     return result
 
 

@@ -24,6 +24,7 @@ from app.rules import (
     select_actions,
     static_alerts,
     trigger_reason,
+    why_this_advice,
 )
 from app.schemas import (
     AirData,
@@ -73,6 +74,11 @@ async def build_plan(request: PlanRequest, deps: PlannerDependencies) -> PlanRes
     context = build_context(request, band, windows)
     selected = select_actions(context)
     selected_ids = [action.action_id for actions in selected.values() for action in actions]
+    advice_reasons = {
+        action.action_id: why_this_advice(action.action_id, context)
+        for actions in selected.values()
+        for action in actions
+    }
     payload = build_payload(
         ", ".join(part for part in (place.name, place.region, place.country) if part),
         current_aqi,
@@ -117,7 +123,7 @@ async def build_plan(request: PlanRequest, deps: PlannerDependencies) -> PlanRes
         ),
         windows=windows,
         summary=summary,
-        sections=compose_sections(selected, llm_result.items),
+        sections=compose_sections(selected, llm_result.items, advice_reasons),
         alerts=static_alerts(context),
         disclaimer=DISCLAIMER,
         meta={

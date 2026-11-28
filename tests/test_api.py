@@ -8,6 +8,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.aqi_client import HourlyReading, HourlySeries
+from app.catalog import CATALOG
 from app.config import Settings
 from app.errors import CityNotFound, UpstreamError
 from app.geocoding import Place
@@ -37,6 +38,13 @@ class FakeAirDataSource:
             for index in range(50)
         )
         return HourlySeries(readings, "UTC")
+
+
+class HighPollutionAirDataSource:
+    async def __call__(self, lat: float, lon: float) -> HourlySeries:
+        series = await FakeAirDataSource()(lat, lon)
+        readings = tuple(HourlyReading(item.timestamp, 150.0, 200.0) for item in series.readings)
+        return HourlySeries(readings, series.timezone, series.utc_offset_seconds)
 
 
 class FakeLLM:
@@ -89,6 +97,33 @@ def test_plan_endpoint_rules_fallback_uses_canonical_location() -> None:
     assert "Alias City" not in response.text
     assert result["meta"]["generated_by"] == "rules_fallback"
     assert result["sections"]["daily_routine"]
+
+
+def test_plan_endpoint_separates_trigger_reason_from_impact_explanation() -> None:
+    client = _client()
+    deps = client.app.state.planner_dependencies
+    client.app.state.planner_dependencies = PlannerDependencies(
+        place_finder=deps.place_finder,
+        air_data_source=HighPollutionAirDataSource(),
+        llm_client=None,
+        settings=Settings(),
+    )
+
+    response = client.post(
+        "/api/plan",
+        json=_request(household={"has_children": True, "has_elderly": True}),
+    )
+    child_action = next(
+        item
+        for item in response.json()["sections"]["daily_routine"]
+        if item["action_id"] == "limit_child_outdoor_play"
+    )
+
+    assert response.status_code == 200
+    assert child_action["why_this_advice"] == (
+        "Because AQI is Very Poor and your household includes children"
+    )
+    assert child_action["impact"]["why"] == CATALOG["limit_child_outdoor_play"].why
 
 
 def test_plan_endpoint_llm_rewrites_wording() -> None:

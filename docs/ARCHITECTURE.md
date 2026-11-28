@@ -82,7 +82,9 @@ Response `PlanResponse`:
 - `disclaimer`: static string
 - `meta`: generated_by (`llm`, `llm_partial` or `rules_fallback`), data_source, cached
 
-`Item`: action_id, title, text, slot, impact (level, scope, why), why_this_advice.
+`Item`: action_id, title, text, slot, impact (level, scope, `why` is the general impact
+explanation), `why_this_advice` (the deterministic trigger reason built from the AQI band and
+the action's `factor_keys`).
 
 ## Endpoints
 - `GET /` serves `static/index.html`. `GET /static/*` serves assets.

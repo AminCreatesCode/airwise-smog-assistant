@@ -1,7 +1,14 @@
 """Rules engine golden scenario tests."""
 
 from app.catalog import CATALOG
-from app.rules import build_context, risk_for, select_actions, static_alerts, trigger_registry
+from app.rules import (
+    build_context,
+    risk_for,
+    select_actions,
+    static_alerts,
+    trigger_registry,
+    why_this_advice,
+)
 from app.schemas import PlanRequest
 
 
@@ -93,6 +100,16 @@ def test_section_caps_and_pinned_actions() -> None:
     assert "combustion_ventilation_safety" in ids(sections)
 
 
+def test_poor_air_keeps_community_action_when_alternatives_cap_is_reached() -> None:
+    context = build_context(make_request(commute_mode="car"), "poor", None)
+    alternatives = select_actions(context)["alternatives"]
+    selected_ids = {action.action_id for action in alternatives}
+
+    assert len(alternatives) == 4
+    assert selected_ids & {"community_buddy_system", "report_pollution_sources"}
+    assert "avoid_idling" not in selected_ids
+
+
 def test_static_alerts_are_effective_level_based() -> None:
     severe = build_context(make_request(), "severe", None)
     very_poor = build_context(make_request(), "very_poor", None)
@@ -107,6 +124,15 @@ def test_catalog_text_is_complete() -> None:
         assert action.why
         assert action.impact.value in {"high", "medium", "low"}
         assert action.scope.value in {"personal_exposure", "community_emissions", "both"}
+
+
+def test_why_this_advice_includes_relevant_profile_facts() -> None:
+    profile = make_request(household={"has_children": True})
+    context = build_context(profile, "very_poor", None)
+
+    assert why_this_advice("limit_child_outdoor_play", context) == (
+        "Because AQI is Very Poor and your household includes children"
+    )
 
 
 def test_determinism() -> None:

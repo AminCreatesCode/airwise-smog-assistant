@@ -265,6 +265,7 @@ def parse_and_validate(
 def compose_sections(
     selected_actions: Mapping[str, Sequence[Action]],
     validated_items: Sequence[Mapping[str, str]],
+    advice_reasons: Mapping[str, str],
 ) -> dict[str, list[dict[str, Any]]]:
     """Merge validated wording with catalog metadata and group by section."""
     rewritten = {item["action_id"]: item for item in validated_items}
@@ -291,7 +292,7 @@ def compose_sections(
                         "scope": action.scope.value,
                         "why": action.why,
                     },
-                    "why_this_advice": action.why,
+                    "why_this_advice": advice_reasons[action.action_id],
                 }
             )
     return sections

@@ -108,7 +108,11 @@ Scope: P personal exposure, C community emissions, B both.
 3. Remaining actions sort by impact (high, medium, low), then by the order in the tables.
 4. Caps per section: daily_routine 5, indoor 5, alternatives 4. Pinned actions count toward
    the cap but are never removed.
-5. Each selected action gets `why_this_advice`: "Because AQI is {band_label}" plus the
+5. When `band >= 3`, the alternatives section includes at least one of
+   `community_buddy_system` or `report_pollution_sources`. If the cap is reached and neither
+   is selected, replace the lowest-ranked non-pinned alternatives action with the
+   highest-ranked eligible community action.
+6. Each selected action gets `why_this_advice`: "Because AQI is {band_label}" plus the
    profile facts that mattered, for example "and your household includes children".
    Built deterministically in `rules.py` from the action's `factor_keys`.
 
