@@ -4,14 +4,174 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>AirWise</title>
+    <meta
+      name="description"
+      content="Get a practical air-quality plan tailored to your city and household."
+    >
+    <link rel="stylesheet" href="/static/style.css">
+    <script src="/static/app.js" defer></script>
   </head>
   <body>
     <header>
-      <h1>AirWise</h1>
+      <div class="page-width header-content">
+        <h1>AirWise</h1>
+        <p>Clear-air choices for your household</p>
+      </div>
     </header>
-    <main>
-      <p>AirWise application scaffold.</p>
+    <main class="page-width">
+      <section class="intro" aria-labelledby="page-title">
+        <p class="eyebrow">Your local air-quality plan</p>
+        <h2 id="page-title">Make a plan for cleaner-air days</h2>
+        <p>
+          Get practical suggestions for your routine, indoor air and travel, based on
+          your city and household.
+        </p>
+      </section>
+
+      <form id="plan-form">
+        <fieldset>
+          <legend>Your city and household</legend>
+          <p class="field-help">Your city helps us check local air quality. Nothing is stored.</p>
+          <div class="field">
+            <label for="city">City</label>
+            <input
+              id="city"
+              name="city"
+              type="text"
+              minlength="2"
+              maxlength="60"
+              autocomplete="address-level2"
+              placeholder="For example, Delhi"
+              aria-describedby="city-help"
+              required
+            >
+            <small id="city-help">Enter a city name using letters, spaces, hyphens or apostrophes.</small>
+          </div>
+
+          <fieldset class="nested-fieldset">
+            <legend>Does your household include anyone who may be more sensitive to air pollution? (optional)</legend>
+            <p class="field-help">This helps us tailor protective advice. Select any that apply.</p>
+            <div class="checkbox-grid">
+              <label class="check-option" for="has-children">
+                <input id="has-children" name="has_children" type="checkbox">
+                <span>Children</span>
+              </label>
+              <label class="check-option" for="has-elderly">
+                <input id="has-elderly" name="has_elderly" type="checkbox">
+                <span>An elderly person</span>
+              </label>
+              <label class="check-option" for="has-pregnant">
+                <input id="has-pregnant" name="has_pregnant" type="checkbox">
+                <span>Someone who is pregnant</span>
+              </label>
+              <label class="check-option" for="has-condition">
+                <input
+                  id="has-condition"
+                  name="has_respiratory_or_heart_condition"
+                  type="checkbox"
+                >
+                <span>Someone with a respiratory or heart condition</span>
+              </label>
+            </div>
+          </fieldset>
+        </fieldset>
+
+        <fieldset>
+          <legend>Your routine</legend>
+          <p class="field-help">
+            These choices help keep suggestions practical for how your household travels and lives.
+          </p>
+          <div class="form-grid">
+            <div class="field">
+              <label for="commute-mode">How do you usually commute?</label>
+              <select id="commute-mode" name="commute_mode" required>
+                <option value="">Choose one</option>
+                <option value="walk">Walk</option>
+                <option value="bicycle">Bicycle</option>
+                <option value="two_wheeler">Two-wheeler</option>
+                <option value="car">Car</option>
+                <option value="public_transport">Public transport</option>
+                <option value="work_from_home">Work from home</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="cooking-fuel">What fuel do you mainly use for cooking?</label>
+              <select id="cooking-fuel" name="cooking_fuel" required>
+                <option value="">Choose one</option>
+                <option value="lpg">LPG</option>
+                <option value="piped_gas">Piped gas</option>
+                <option value="induction_electric">Induction or electric</option>
+                <option value="biomass">Wood, dung or other biomass</option>
+                <option value="kerosene_or_coal">Kerosene or coal</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="winter-heating">What do you use for winter heating?</label>
+              <select id="winter-heating" name="winter_heating" required>
+                <option value="">Choose one</option>
+                <option value="none">No heater</option>
+                <option value="electric">Electric heater</option>
+                <option value="biomass_or_coal">Biomass or coal</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="budget">What budget level suits suggested changes?</label>
+              <select id="budget" name="budget" required>
+                <option value="">Choose one</option>
+                <option value="low">Low cost</option>
+                <option value="medium">Some flexibility</option>
+                <option value="high">More flexibility</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="checkbox-grid preference-grid">
+            <label class="check-option" for="has-purifier">
+              <input id="has-purifier" name="has_purifier" type="checkbox">
+              <span>My household has an air purifier</span>
+            </label>
+            <label class="check-option" for="outdoor-exercise">
+              <input id="outdoor-exercise" name="outdoor_exercise" type="checkbox">
+              <span>Someone in my household exercises outdoors</span>
+            </label>
+          </div>
+        </fieldset>
+
+        <button id="submit-button" type="submit">Build my air-quality plan</button>
+      </form>
+
+      <p id="form-error" class="message error-message" role="alert" hidden></p>
+
+      <section id="results" aria-live="polite" aria-busy="false" hidden>
+        <h2 id="results-heading" tabindex="-1">Your air-quality plan</h2>
+        <p id="plan-summary" class="plan-summary"></p>
+        <div id="air-card" class="air-card">
+          <dl class="air-facts">
+            <div>
+              <dt>Risk for your household</dt>
+              <dd>Shown with your air-quality plan</dd>
+            </div>
+          </dl>
+        </div>
+        <div id="alerts" class="alerts" role="alert" hidden></div>
+        <section class="windows-section" aria-labelledby="windows-heading">
+          <h3 id="windows-heading">Plan your timing</h3>
+          <div id="windows" class="window-grid"></div>
+        </section>
+        <div id="plan-sections" class="plan-sections"></div>
+        <p id="plan-disclaimer" class="plan-disclaimer"></p>
+      </section>
+
       <noscript>JavaScript is required to use AirWise.</noscript>
     </main>
+    <footer>
+      <div class="page-width footer-content">
+        <p>AirWise guidance is general information, not medical advice.</p>
+        <p>
+          Air-quality and geocoding data from
+          <a href="https://open-meteo.com/">Open-Meteo</a>.
+        </p>
+      </div>
+    </footer>
   </body>
 </html>

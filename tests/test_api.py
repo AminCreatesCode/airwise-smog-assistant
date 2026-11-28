@@ -83,6 +83,17 @@ def _client(llm_client: LLMClient | None = None, limit: int = 10) -> TestClient:
     return TestClient(app)
 
 
+def test_index_serves_household_risk_label_and_frontend_assets() -> None:
+    client = _client()
+
+    page = client.get("/")
+
+    assert page.status_code == 200
+    assert "Risk for your household" in page.text
+    assert client.get("/static/style.css").status_code == 200
+    assert client.get("/static/app.js").status_code == 200
+
+
 @pytest.fixture(autouse=True)
 def clear_llm_cache() -> None:
     LLM_CACHE.clear()
