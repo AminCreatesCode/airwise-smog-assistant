@@ -61,10 +61,13 @@ Open http://127.0.0.1:8000
 
 ## API
 `POST /api/plan` takes the profile and returns the plan. `GET /api/health` returns status.
-Schemas are in `docs/ARCHITECTURE.md`.
+Validation errors return 422, unknown cities 404, upstream data failures 502, rate limits
+429, and unexpected errors a generic 500 response. Schemas are in `docs/ARCHITECTURE.md`.
 
 ## Testing
-[FILL: finalize in step 7. Install `requirements-dev.txt`, run `pytest`, summary of what is covered.]
+Install `requirements-dev.txt` and run `pytest`. Tests cover AQI calculations, caching,
+external-client parsing and failures, LLM validation and fallback, API responses, input
+validation, rate limiting, and security headers.
 
 ## Security
 - Secrets only via environment variables. `.env` is git-ignored.

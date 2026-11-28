@@ -87,6 +87,7 @@ async def test_fetch_hourly_parses_local_timestamps_and_query() -> None:
     series = await fetch_hourly(52.52, 13.41, httpx.MockTransport(handler))
 
     assert series.timezone == "Europe/Berlin"
+    assert series.utc_offset_seconds == 3600
     assert series.readings[0].timestamp == datetime(2026, 11, 27, 0)
     assert (series.readings[0].pm25, series.readings[0].pm10) == (11.9, 15.0)
     assert dict(requests[0].url.params) == {

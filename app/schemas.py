@@ -1,9 +1,10 @@
 """Pydantic request and response schemas."""
 
-import re
 from enum import Enum
 
 from pydantic import BaseModel, Field, field_validator
+
+from app.security import is_valid_city
 
 
 class StrEnum(str, Enum):
@@ -87,10 +88,8 @@ class PlanRequest(BaseModel):
     @field_validator("city")
     @classmethod
     def validate_city(cls, value: str) -> str:
-        if not re.fullmatch(r"[A-Za-z .'-]+", value):
+        if not is_valid_city(value):
             raise ValueError("city contains unsupported characters")
-        if value.strip() != value:
-            raise ValueError("city must not have surrounding whitespace")
         return value
 
     @field_validator("language")

@@ -31,6 +31,7 @@ class HourlySeries:
 
     readings: tuple[HourlyReading, ...]
     timezone: str
+    utc_offset_seconds: int = 0
 
 
 class AirDataSource(Protocol):
@@ -89,8 +90,11 @@ def _parse_series(payload: dict[str, object]) -> HourlySeries:
     times = hourly.get("time")
     pm25_values = hourly.get("pm2_5")
     pm10_values = hourly.get("pm10")
+    utc_offset_seconds = payload.get("utc_offset_seconds", 0)
     if not all(isinstance(values, list) for values in (times, pm25_values, pm10_values)):
         raise UpstreamError("Air-quality service returned invalid hourly data")
+    if not isinstance(utc_offset_seconds, int) or isinstance(utc_offset_seconds, bool):
+        raise UpstreamError("Air-quality service returned an invalid timezone offset")
     if not times or len(times) != len(pm25_values) or len(times) != len(pm10_values):
         raise UpstreamError("Air-quality service returned mismatched hourly data")
 
@@ -102,7 +106,11 @@ def _parse_series(payload: dict[str, object]) -> HourlySeries:
         )
         for timestamp, pm25, pm10 in zip(times, pm25_values, pm10_values, strict=True)
     )
-    return HourlySeries(readings=readings, timezone=timezone)
+    return HourlySeries(
+        readings=readings,
+        timezone=timezone,
+        utc_offset_seconds=utc_offset_seconds,
+    )
 
 
 def _parse_timestamp(value: object) -> datetime:

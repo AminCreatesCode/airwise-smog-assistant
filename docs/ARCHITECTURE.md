@@ -89,7 +89,8 @@ Response `PlanResponse`:
 - `GET /api/health` returns `{"status": "ok"}`.
 - `POST /api/plan` returns `PlanResponse`.
 - Errors return `{"error": {"code": "...", "message": "..."}}` with these codes:
-  422 validation, 404 `city_not_found`, 429 `rate_limited`, 502 `air_data_unavailable`.
+  422 `validation_error`, 404 `city_not_found`, 429 `rate_limited`,
+  502 `air_data_unavailable`, and generic 500 `internal_error`.
   Messages are user-safe and contain no internals.
 
 ## Caching
