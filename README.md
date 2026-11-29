@@ -4,6 +4,8 @@ AirWise gives families a plan for severe winter smog: a daily routine, indoor ai
 and sustainable alternatives, tailored to their city and lifestyle, with the direct impact
 of every choice explained.
 
+**Live demo:** https://airwise-smog-assistant-ihtu.vercel.app
+
 **Challenge vertical:** Urban air pollution and severe winter smog in Indian cities
 **Persona:** A family of four in an Indian city in winter (school-going child, elderly parent
 with a respiratory condition, two-wheeler or car commute, LPG cooking, no purifier, modest
@@ -49,6 +51,13 @@ cp .env.example .env                # optional: add GEMINI_API_KEY and LLM_MODEL
 uvicorn app.main:app --reload
 ```
 Open http://127.0.0.1:8000
+
+## Deployment
+The app is deployed on Vercel from this GitHub repository (the FastAPI entry point is
+`app.main:app`, set in `pyproject.toml`). `pyproject.toml` is used for deployment and
+`requirements.txt` for local setup, so keep the dependency lists consistent. Set
+`GEMINI_API_KEY` and `LLM_MODEL` as environment variables in the Vercel project settings,
+never in the repository. Without a key the app runs in rules-only mode.
 
 ## Configuration
 | Variable | Purpose | Default |
@@ -97,6 +106,7 @@ reduced-motion and colour-scheme support.
 - Impact levels (High, Medium, Low) are relative judgments, not measured values.
 - Guidance is general and is not medical advice.
 - English only in this version.
+- On Vercel, the caches and the per-IP rate limiter live in memory per serverless instance, so they are best-effort rather than global. Under heavy traffic, repeat requests may not be served from cache.
 
 ## Data sources
 Air-quality and geocoding data from [Open-Meteo](https://open-meteo.com/). Check their
