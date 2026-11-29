@@ -11,6 +11,7 @@ from app.llm import (
     NullClient,
     build_payload,
     compose_sections,
+    fallback_summary,
     generate_llm_result,
     make_gemini_client,
     parse_and_validate,
@@ -112,6 +113,79 @@ def test_parse_and_validate_valid_output(selected_actions):
     valid, missing = parse_and_validate(raw, ids)
     assert len(valid) == 1
     assert missing == ["close_windows_at_peak", "no_open_burning"]
+
+
+@pytest.mark.asyncio
+async def test_medical_wording_without_medical_plan_uses_fallbacks(selected_actions):
+    ids = [action.action_id for actions in selected_actions.values() for action in actions]
+    client = FakeLLMClient(
+        '{"summary":"Ask your doctor about the pollution.","items":['
+        '{"action_id":"check_aqi_before_outdoor","text":"Follow medical advice outdoors.",'
+        '"impact_note":"This can reduce exposure."}]}'
+    )
+
+    result = await generate_llm_result(client, {}, ids)
+
+    assert result.summary == ""
+    assert result.items == []
+    assert result.missing_ids == ids
+    assert fallback_summary("Delhi", "very_poor", 342, "Very high") == (
+        "Air quality in Delhi is Very Poor (AQI 342). Risk for your household is Very high."
+    )
+    sections = compose_sections(
+        selected_actions,
+        result.items,
+        {action_id: "Because of the current air quality." for action_id in ids},
+    )
+    check_action = sections["daily_routine"][0]
+    assert check_action["action_id"] == "check_aqi_before_outdoor"
+    assert check_action["text"] == CATALOG["check_aqi_before_outdoor"].text
+
+
+@pytest.mark.parametrize(
+    "word",
+    ["clinician", "doctor", "medical", "medication", "medicine", "physician"],
+)
+def test_each_medical_term_is_rejected_without_medical_plan(word):
+    raw = (
+        '{"summary":"Air quality is poor.","items":['
+        '{"action_id":"check_aqi_before_outdoor","text":"This mentions '
+        + word
+        + ' wording.","impact_note":"This can help."}]}'
+    )
+
+    valid, missing = parse_and_validate(raw, ["check_aqi_before_outdoor"])
+
+    assert valid == []
+    assert missing == ["check_aqi_before_outdoor"]
+
+
+@pytest.mark.asyncio
+async def test_medical_wording_with_medical_plan_action_is_allowed():
+    selected_actions = {
+        "daily_routine": [
+            CATALOG["check_aqi_before_outdoor"],
+            CATALOG["follow_medical_plan"],
+        ]
+    }
+    ids = [action.action_id for actions in selected_actions.values() for action in actions]
+    client = FakeLLMClient(
+        '{"summary":"Follow your physician\'s plan during poor air quality.","items":['
+        '{"action_id":"follow_medical_plan","text":"Keep your medication nearby and follow '
+        'your doctor\'s plan.","impact_note":"This supports your existing medical plan."}]}'
+    )
+
+    result = await generate_llm_result(client, {}, ids)
+
+    assert result.summary == "Follow your physician's plan during poor air quality."
+    assert result.items == [
+        {
+            "action_id": "follow_medical_plan",
+            "text": "Keep your medication nearby and follow your doctor's plan.",
+            "impact_note": "This supports your existing medical plan.",
+        }
+    ]
+    assert result.missing_ids == ["check_aqi_before_outdoor"]
 
 
 def test_parse_and_validate_unknown_duplicate_missing(selected_actions):
