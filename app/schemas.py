@@ -1,14 +1,10 @@
 """Pydantic request and response schemas."""
 
-from enum import Enum
+from enum import StrEnum
 
 from pydantic import BaseModel, Field, field_validator
 
 from app.security import is_valid_city
-
-
-class StrEnum(str, Enum):
-    """String enum compatible with Python 3.10 and 3.11."""
 
 
 class CommuteMode(StrEnum):

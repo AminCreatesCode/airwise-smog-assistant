@@ -14,6 +14,9 @@ from app.errors import UpstreamError
 AIR_QUALITY_URL = "https://air-quality-api.open-meteo.com/v1/air-quality"
 UPSTREAM_TIMEOUT_SECONDS = 10.0
 AQI_CACHE_TTL_SECONDS = get_settings().aqi_cache_ttl_seconds
+COORDINATE_PRECISION = 2
+PAST_DAYS = 1
+FORECAST_DAYS = 2
 
 
 @dataclass(frozen=True)
@@ -49,7 +52,7 @@ async def fetch_hourly(
     transport: httpx.AsyncBaseTransport | None = None,
 ) -> HourlySeries:
     """Fetch and cache hourly PM2.5 and PM10 observations and forecasts."""
-    cache_key = (round(lat, 2), round(lon, 2))
+    cache_key = (round(lat, COORDINATE_PRECISION), round(lon, COORDINATE_PRECISION))
     cached_series = _AIR_QUALITY_CACHE.get(cache_key)
     if cached_series is not None:
         return cached_series
@@ -64,8 +67,8 @@ async def fetch_hourly(
                     "latitude": lat,
                     "longitude": lon,
                     "hourly": "pm2_5,pm10",
-                    "past_days": 1,
-                    "forecast_days": 2,
+                    "past_days": PAST_DAYS,
+                    "forecast_days": FORECAST_DAYS,
                     "timezone": "auto",
                 },
             )

@@ -248,21 +248,18 @@ def _valid_summary(value: Any, selected_ids: set[str]) -> bool:
     )
 
 
-def parse_and_validate(
-    raw: str,
+def _validate_parsed_output(
+    parsed: Any,
     selected_ids: Sequence[str] | set[str],
-) -> tuple[list[dict[str, str]], list[str]]:
-    """Parse model JSON and return valid items plus IDs missing catalog fallback."""
+) -> tuple[list[dict[str, str]], list[str], str]:
     selected = set(selected_ids)
-    try:
-        parsed = json.loads(raw)
-    except (json.JSONDecodeError, TypeError):
-        return [], list(selected_ids)
     if not isinstance(parsed, dict):
-        return [], list(selected_ids)
+        return [], list(selected_ids), ""
+    candidate_summary = parsed.get("summary")
+    summary = candidate_summary if _valid_summary(candidate_summary, selected) else ""
     items = parsed.get("items")
     if not isinstance(items, list):
-        return [], list(selected_ids)
+        return [], list(selected_ids), summary
 
     valid: list[dict[str, str]] = []
     seen: set[str] = set()
@@ -283,6 +280,27 @@ def parse_and_validate(
         seen.add(action_id)
         valid.append({"action_id": action_id, "text": text, "impact_note": impact_note})
     missing = [action_id for action_id in selected_ids if action_id not in seen]
+    return valid, missing, summary
+
+
+def _parse_and_validate_output(
+    raw: str,
+    selected_ids: Sequence[str] | set[str],
+) -> tuple[list[dict[str, str]], list[str], str]:
+    """Parse model JSON once and validate its summary and items."""
+    try:
+        parsed = json.loads(raw)
+    except (json.JSONDecodeError, TypeError):
+        return [], list(selected_ids), ""
+    return _validate_parsed_output(parsed, selected_ids)
+
+
+def parse_and_validate(
+    raw: str,
+    selected_ids: Sequence[str] | set[str],
+) -> tuple[list[dict[str, str]], list[str]]:
+    """Parse model JSON and return valid items plus IDs missing catalog fallback."""
+    valid, missing, _ = _parse_and_validate_output(raw, selected_ids)
     return valid, missing
 
 
@@ -390,16 +408,7 @@ async def generate_llm_result(
     else:
         try:
             raw = await client.generate(SYSTEM_PROMPT, payload)
-            valid, missing = parse_and_validate(raw, selected_ids)
-            parsed_summary = ""
-            try:
-                parsed = json.loads(raw)
-                if isinstance(parsed, dict):
-                    candidate = parsed.get("summary")
-                    if _valid_summary(candidate, set(selected_ids)):
-                        parsed_summary = candidate
-            except (json.JSONDecodeError, TypeError):
-                pass
+            valid, missing, parsed_summary = _parse_and_validate_output(raw, selected_ids)
             if len(valid) == len(set(selected_ids)) and not missing:
                 generated_by = "llm"
             elif valid:

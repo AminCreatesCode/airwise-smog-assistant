@@ -59,12 +59,16 @@ async def build_plan(request: PlanRequest, deps: PlannerDependencies) -> PlanRes
     recent = [item for item in readings[: current_index + 1] if _has_values(item)]
     if not recent:
         raise UpstreamError("Air-quality service returned no usable readings")
-    pm25_mean = aqi.trailing_24h_mean([item.pm25 for item in recent[-24:] if item.pm25 is not None])
-    pm10_mean = aqi.trailing_24h_mean([item.pm10 for item in recent[-24:] if item.pm10 is not None])
+    pm25_mean = aqi.trailing_24h_mean(
+        [item.pm25 for item in recent[-aqi.HOURS_PER_DAY :] if item.pm25 is not None]
+    )
+    pm10_mean = aqi.trailing_24h_mean(
+        [item.pm10 for item in recent[-aqi.HOURS_PER_DAY :] if item.pm10 is not None]
+    )
     current_aqi = aqi.calculate_aqi(pm25_mean, pm10_mean)
     band = Band(aqi.band_for_aqi(current_aqi))
     best, worst = aqi.find_windows(
-        [item.pm25 for item in readings[current_index : current_index + 24]],
+        [item.pm25 for item in readings[current_index : current_index + aqi.HOURS_PER_DAY]],
         current.timestamp.hour,
     )
     windows = Windows(

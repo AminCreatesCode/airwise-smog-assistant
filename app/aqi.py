@@ -4,26 +4,37 @@ from collections.abc import Sequence
 from math import isfinite
 from typing import Any
 
+HOURS_PER_DAY = 24
+WINDOW_START_HOUR = 6
+WINDOW_END_HOUR = 21
+WINDOW_LENGTH_HOURS = 2
+MAX_AQI = 500
+GOOD_AQI_MAX = 50
+SATISFACTORY_AQI_MAX = 100
+MODERATE_AQI_MAX = 200
+POOR_AQI_MAX = 300
+VERY_POOR_AQI_MAX = 400
+
 SEVERE_SCALE_MAX_PM25 = 380.0
 SEVERE_SCALE_MAX_PM10 = 510.0
 MIN_WINDOW_SPREAD_UGM3 = 10.0
 
 CPCB_BREAKPOINTS: dict[str, tuple[tuple[float, float, float, float], ...]] = {
     "pm25": (
-        (0, 30, 0, 50),
-        (31, 60, 51, 100),
-        (61, 90, 101, 200),
-        (91, 120, 201, 300),
-        (121, 250, 301, 400),
-        (251, SEVERE_SCALE_MAX_PM25, 401, 500),
+        (0, 30, 0, GOOD_AQI_MAX),
+        (31, 60, 51, SATISFACTORY_AQI_MAX),
+        (61, 90, 101, MODERATE_AQI_MAX),
+        (91, 120, 201, POOR_AQI_MAX),
+        (121, 250, 301, VERY_POOR_AQI_MAX),
+        (251, SEVERE_SCALE_MAX_PM25, 401, MAX_AQI),
     ),
     "pm10": (
-        (0, 50, 0, 50),
-        (51, 100, 51, 100),
-        (101, 250, 101, 200),
-        (251, 350, 201, 300),
-        (351, 430, 301, 400),
-        (431, SEVERE_SCALE_MAX_PM10, 401, 500),
+        (0, 50, 0, GOOD_AQI_MAX),
+        (51, 100, 51, SATISFACTORY_AQI_MAX),
+        (101, 250, 101, MODERATE_AQI_MAX),
+        (251, 350, 201, POOR_AQI_MAX),
+        (351, 430, 301, VERY_POOR_AQI_MAX),
+        (431, SEVERE_SCALE_MAX_PM10, 401, MAX_AQI),
     ),
 }
 
@@ -44,11 +55,11 @@ def cpcb_sub_index(concentration: float, pollutant: str) -> int:
     for bp_lo, bp_hi, i_lo, i_hi in CPCB_BREAKPOINTS[key]:
         if concentration >= bp_lo and concentration <= bp_hi:
             value = (i_hi - i_lo) / (bp_hi - bp_lo) * (concentration - bp_lo) + i_lo
-            return round(min(value, 500.0))
+            return round(min(value, MAX_AQI))
     bp_lo, _, i_lo, i_hi = CPCB_BREAKPOINTS[key][-1]
     bp_hi = SEVERE_SCALE_MAX_PM25 if key == "pm25" else SEVERE_SCALE_MAX_PM10
     value = (i_hi - i_lo) / (bp_hi - bp_lo) * (concentration - bp_lo) + i_lo
-    return round(min(value, 500.0))
+    return round(min(value, MAX_AQI))
 
 
 def sub_index(concentration: float, pollutant: str) -> int:
@@ -74,15 +85,15 @@ def band_for_aqi(aqi: int) -> str:
         raise ValueError("AQI must be an integer")
     if aqi < 0:
         raise ValueError("AQI must be non-negative")
-    if aqi <= 50:
+    if aqi <= GOOD_AQI_MAX:
         return "good"
-    if aqi <= 100:
+    if aqi <= SATISFACTORY_AQI_MAX:
         return "satisfactory"
-    if aqi <= 200:
+    if aqi <= MODERATE_AQI_MAX:
         return "moderate"
-    if aqi <= 300:
+    if aqi <= POOR_AQI_MAX:
         return "poor"
-    if aqi <= 400:
+    if aqi <= VERY_POOR_AQI_MAX:
         return "very_poor"
     return "severe"
 
@@ -91,7 +102,7 @@ def trailing_24h_mean(values: Sequence[float]) -> float:
     """Mean of the trailing 24 hours, or available observations."""
     if not values:
         raise ValueError("concentration data is missing")
-    recent = list(values)[-24:]
+    recent = list(values)[-HOURS_PER_DAY:]
     return round(sum(_validate_concentration(value) for value in recent) / len(recent), 2)
 
 
@@ -115,22 +126,22 @@ def find_windows(
     start_hour: int = 0,
 ) -> tuple[dict[str, float | int] | None, dict[str, float | int] | None]:
     """Find meaningful two-hour best and worst forecast windows."""
-    if len(pm25_values) < 24:
+    if len(pm25_values) < HOURS_PER_DAY:
         return None, None
 
     means: list[tuple[float, int]] = []
-    for index in range(len(pm25_values) - 1):
-        hour = (start_hour + index) % 24
-        if hour < 6 or hour > 19:
+    for index in range(len(pm25_values) - WINDOW_LENGTH_HOURS + 1):
+        hour = (start_hour + index) % HOURS_PER_DAY
+        if hour < WINDOW_START_HOUR or hour + WINDOW_LENGTH_HOURS > WINDOW_END_HOUR:
             continue
         try:
             first = float(pm25_values[index])
-            second = float(pm25_values[index + 1])
+            second = float(pm25_values[index + WINDOW_LENGTH_HOURS - 1])
         except (TypeError, ValueError):
             return None, None
         if not isfinite(first) or not isfinite(second) or first < 0 or second < 0:
             return None, None
-        means.append(((first + second) / 2, hour))
+        means.append(((first + second) / WINDOW_LENGTH_HOURS, hour))
 
     if not means:
         return None, None
@@ -140,12 +151,12 @@ def find_windows(
         return None, None
     best = {
         "start_hour": best_hour,
-        "end_hour": (best_hour + 2) % 24,
+        "end_hour": (best_hour + WINDOW_LENGTH_HOURS) % HOURS_PER_DAY,
         "mean_pm25": round(best_mean, 2),
     }
     worst = {
         "start_hour": worst_hour,
-        "end_hour": (worst_hour + 2) % 24,
+        "end_hour": (worst_hour + WINDOW_LENGTH_HOURS) % HOURS_PER_DAY,
         "mean_pm25": round(worst_mean, 2),
     }
     return best, worst
