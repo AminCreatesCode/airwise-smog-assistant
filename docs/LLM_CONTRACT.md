@@ -45,7 +45,9 @@ Rewrite each action as friendly, specific, plain-language guidance in the reques
 Rules:
 1. Use only the actions provided. Never add, remove or rename an action_id.
 2. Give no medical diagnoses, dosing or treatment advice. Mention clinicians, doctors or
-   medical plans only when "follow_medical_plan" is among the provided actions.
+   medical plans only when "follow_medical_plan" is among the provided actions. Otherwise,
+   do not use clinician, doctor, medical, medication, medicine or physician wording in the
+   summary or any item text.
 3. Keep claims hedged ("can help reduce", "is likely to"). Never invent numbers,
    percentages or studies.
 4. Where an action has a time window, mention it using the provided windows only.

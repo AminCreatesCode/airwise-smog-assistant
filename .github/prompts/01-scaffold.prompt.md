@@ -14,7 +14,7 @@ Do:
   bugbear, simplify, pyupgrade) and pytest (`asyncio_mode = "auto"`, testpaths `tests`).
 - `app/config.py`: frozen dataclass `Settings` and `get_settings()` reading the variables
   listed in ARCHITECTURE.md with safe defaults. `GEMINI_API_KEY` optional.
-- `app/cache.py`: small TTL cache with a max size and oldest-first eviction. Clock injectable.
+- `app/cache.py`: small TTL cache with a max size and least-recently-used eviction. Clock injectable.
 - Empty modules for the rest, each with a one-line module docstring.
 - `app/main.py`: FastAPI app factory, `GET /api/health`, static files mounted at `/static`,
   `GET /` serving `static/index.html`.

@@ -25,7 +25,7 @@ If the LLM is missing, slow or returns invalid output, catalog text is used inst
 ## Modules
 ```
 app/
-  main.py        app factory, routes, middleware wiring only
+  main.py        app factory, routes, security-headers middleware
   config.py      frozen dataclass built from environment variables
   schemas.py     enums and Pydantic request/response models
   cache.py       tiny TTL cache (no dependency)
@@ -37,9 +37,9 @@ app/
   rules.py       pure: context building, trigger registry, ranking, trigger reasons
   llm.py         LLMClient protocol, Gemini client, prompt building, validation, fallback
   planner.py     orchestration of the steps above
-  security.py    rate limiter, security-headers middleware, input helpers
+  security.py    rate limiter, input helpers
 static/          index.html, style.css, app.js
-tests/           test_aqi.py, test_rules.py, test_llm.py, test_api.py, conftest.py, fixtures/
+tests/           test_aqi.py, test_rules.py, test_llm.py, test_api.py, fixtures/
 docs/            this folder
 ```
 
@@ -99,7 +99,7 @@ the action's `factor_keys`).
 - Geocode: key is the lower-cased city, TTL 24 h.
 - AQI: key is lat and lon rounded to 2 decimals, TTL 15 min.
 - LLM: key is a hash of (selected action IDs, band, language), TTL 15 min.
-- Max entries per cache is bounded (for example 256) with oldest-first eviction.
+- Max entries per cache is bounded (for example 256) with least-recently-used eviction.
 
 ## Security controls
 - Pydantic validation, enum-only lifestyle fields, bounded city string.
@@ -118,4 +118,4 @@ Missing `GEMINI_API_KEY` means rules-only mode, and `meta.generated_by` is `rule
 - Rules decide, the LLM explains: safety and testability do not depend on model behaviour.
 - CPCB (India) AQI is computed from PM2.5 and PM10 to match the audience.
 - Data is modelled, not a ground-station reading. Say so.
-- No database: nothing personal is stored, which keeps the privacy story simple.
+- No database: user data is not persisted; only temporary in-memory caches are used.

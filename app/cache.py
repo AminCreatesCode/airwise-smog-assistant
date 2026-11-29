@@ -10,7 +10,7 @@ V = TypeVar("V")
 
 
 class TTLCache(Generic[K, V]):
-    """Cache entries until their TTL expires with oldest-first eviction."""
+    """Cache entries until their TTL expires, evicting least-recently-used entries."""
 
     def __init__(
         self,
@@ -40,7 +40,7 @@ class TTLCache(Generic[K, V]):
         return value
 
     def set(self, key: K, value: V) -> None:
-        """Store a value and evict the oldest entry when over capacity."""
+        """Store a value and evict the least-recently-used entry when over capacity."""
         if key in self._entries:
             del self._entries[key]
         self._entries[key] = (self._clock() + self._ttl_seconds, value)

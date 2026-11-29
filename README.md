@@ -40,7 +40,7 @@ form -> validate -> geocode -> hourly PM2.5/PM10 -> CPCB AQI + time windows
 - Best and worst time windows for outdoor activity and ventilation.
 - Up to 14 prioritised suggestions across three sections, each with an impact explanation.
 - Safety-first advice (for example, never seal ventilation around stoves or heaters).
-- Accessible single-page UI. No account, nothing stored.
+- Accessible single-page UI. No account, no persistent user data is stored.
 
 ## Setup
 ```bash
@@ -87,11 +87,13 @@ and fallback, API responses, input validation, rate limiting, and security heade
   name reaches the LLM, never raw user text.
 - LLM output is schema-validated and restricted to allowed action IDs.
 - Rendering uses `textContent`. Security headers and a per-IP rate limit are enabled.
-- No personal data is stored or logged.
+- Household profiles are not persisted or logged. Geocoding, AQI and LLM results are held
+  temporarily in in-memory caches.
 
 ## Efficiency
-Geocoding and AQI responses are cached, LLM results are cached by plan hash, every external
-call has a timeout, and the LLM receives a compact structured payload. Dependencies are minimal.
+Geocoding and AQI responses are cached in memory, LLM results are cached by plan hash, every
+external call has a timeout, and the LLM receives a compact structured payload. Dependencies
+are minimal.
 
 ## Accessibility
 Semantic landmarks and headings, labelled fields, keyboard-only operation, visible focus,
