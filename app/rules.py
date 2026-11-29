@@ -19,12 +19,7 @@ def _profile_value(profile: Any, key: str, default: Any = None) -> Any:
     return getattr(profile, key, default)
 
 
-def build_context(
-    profile: PlanRequest | Mapping[str, Any],
-    band: Band | str,
-    windows: Mapping[str, Any] | Any = None,
-) -> dict[str, Any]:
-    """Build a pure, serializable context from the request and AQI band."""
+def _band_details(band: Band | str) -> tuple[str, int]:
     band_name = band.value if isinstance(band, Band) else str(band)
     band_index = {
         "good": 0,
@@ -34,31 +29,82 @@ def build_context(
         "very_poor": 4,
         "severe": 5,
     }[band_name]
+    return band_name, band_index
 
+
+def _profile_values(
+    profile: PlanRequest | Mapping[str, Any],
+) -> tuple[Any, Any, Any, Any, Any, Any, Any]:
     if isinstance(profile, PlanRequest):
-        household = profile.household
-        commute = profile.commute_mode.value
-        cooking = profile.cooking_fuel.value
-        heating = profile.winter_heating.value
-        budget = profile.budget.value
-        purifier = profile.has_purifier
-        exercise = profile.outdoor_exercise
-    else:
-        household = profile.get("household", profile)
-        commute = profile.get("commute_mode", "")
-        cooking = profile.get("cooking_fuel", "")
-        heating = profile.get("winter_heating", "")
-        budget = profile.get("budget", "")
-        purifier = profile.get("has_purifier", False)
-        exercise = profile.get("outdoor_exercise", False)
-        if hasattr(commute, "value"):
-            commute = commute.value
-        if hasattr(cooking, "value"):
-            cooking = cooking.value
-        if hasattr(heating, "value"):
-            heating = heating.value
-        if hasattr(budget, "value"):
-            budget = budget.value
+        return (
+            profile.household,
+            profile.commute_mode.value,
+            profile.cooking_fuel.value,
+            profile.winter_heating.value,
+            profile.budget.value,
+            profile.has_purifier,
+            profile.outdoor_exercise,
+        )
+
+    household = profile.get("household", profile)
+    commute = profile.get("commute_mode", "")
+    cooking = profile.get("cooking_fuel", "")
+    heating = profile.get("winter_heating", "")
+    budget = profile.get("budget", "")
+    purifier = profile.get("has_purifier", False)
+    exercise = profile.get("outdoor_exercise", False)
+    if hasattr(commute, "value"):
+        commute = commute.value
+    if hasattr(cooking, "value"):
+        cooking = cooking.value
+    if hasattr(heating, "value"):
+        heating = heating.value
+    if hasattr(budget, "value"):
+        budget = budget.value
+    return household, commute, cooking, heating, budget, purifier, exercise
+
+
+def _household_flags(household: Any) -> dict[str, Any]:
+    return {
+        "has_children": _profile_value(household, "has_children", False),
+        "has_elderly": _profile_value(household, "has_elderly", False),
+        "has_pregnant": _profile_value(household, "has_pregnant", False),
+        "has_respiratory_or_heart_condition": _profile_value(
+            household, "has_respiratory_or_heart_condition", False
+        ),
+    }
+
+
+def _lifestyle_context(
+    commute: Any,
+    cooking: Any,
+    heating: Any,
+    budget: Any,
+    purifier: Any,
+    exercise: Any,
+    windows: Mapping[str, Any] | Any,
+) -> dict[str, Any]:
+    return {
+        "commute": commute,
+        "commute_mode": commute,
+        "cooking_fuel": cooking,
+        "winter_heating": heating,
+        "budget": budget,
+        "has_purifier": purifier,
+        "outdoor_exercise": exercise,
+        "windows": windows,
+        "windows_available": _windows_available(windows),
+    }
+
+
+def build_context(
+    profile: PlanRequest | Mapping[str, Any],
+    band: Band | str,
+    windows: Mapping[str, Any] | Any = None,
+) -> dict[str, Any]:
+    """Build a pure, serializable context from the request and AQI band."""
+    band_name, band_index = _band_details(band)
+    household, commute, cooking, heating, budget, purifier, exercise = _profile_values(profile)
 
     vulnerable = any(
         _profile_value(household, key)
@@ -72,29 +118,19 @@ def build_context(
     effective_level = band_index + (1 if vulnerable and band_index >= 2 else 0)
     effective_level = min(effective_level, 5)
 
-    return {
+    context = {
         "band": band_name,
         "band_index": band_index,
         "band_label": _band_label(band_name),
         "effective_level": effective_level,
         "vulnerable": vulnerable,
         "household": household,
-        "has_children": _profile_value(household, "has_children", False),
-        "has_elderly": _profile_value(household, "has_elderly", False),
-        "has_pregnant": _profile_value(household, "has_pregnant", False),
-        "has_respiratory_or_heart_condition": _profile_value(
-            household, "has_respiratory_or_heart_condition", False
-        ),
-        "commute": commute,
-        "commute_mode": commute,
-        "cooking_fuel": cooking,
-        "winter_heating": heating,
-        "budget": budget,
-        "has_purifier": purifier,
-        "outdoor_exercise": exercise,
-        "windows": windows,
-        "windows_available": _windows_available(windows),
     }
+    context.update(_household_flags(household))
+    context.update(
+        _lifestyle_context(commute, cooking, heating, budget, purifier, exercise, windows)
+    )
+    return context
 
 
 def _band_label(band: str) -> str:

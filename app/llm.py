@@ -150,6 +150,61 @@ def _window_text(window: Mapping[str, Any] | Any | None) -> str | None:
     return f"{int(start):02d}:00-{int(end):02d}:00"
 
 
+def _location_name(location: str | Any) -> str:
+    if isinstance(location, str):
+        return location
+    return ", ".join(
+        part
+        for part in (
+            getattr(location, "name", ""),
+            getattr(location, "region", ""),
+            getattr(location, "country", ""),
+        )
+        if part
+    )
+
+
+def _lifestyle_payload(lifestyle: Mapping[str, Any] | Any) -> dict[str, Any]:
+    if isinstance(lifestyle, Mapping):
+        return {
+            "commute": _value(lifestyle.get("commute", lifestyle.get("commute_mode", ""))),
+            "cooking_fuel": _value(lifestyle.get("cooking_fuel", "")),
+            "has_purifier": bool(lifestyle.get("has_purifier", False)),
+            "budget": _value(lifestyle.get("budget", "")),
+        }
+    return {
+        "commute": _value(getattr(lifestyle, "commute_mode", getattr(lifestyle, "commute", ""))),
+        "cooking_fuel": _value(getattr(lifestyle, "cooking_fuel", "")),
+        "has_purifier": bool(getattr(lifestyle, "has_purifier", False)),
+        "budget": _value(getattr(lifestyle, "budget", "")),
+    }
+
+
+def _window_values(windows: Mapping[str, Any] | Any) -> tuple[Any, Any]:
+    if isinstance(windows, Mapping):
+        return windows.get("best"), windows.get("worst")
+    return getattr(windows, "best", None), getattr(windows, "worst", None)
+
+
+def _action_payload(
+    actions: Sequence[Action] | Mapping[str, Sequence[Action]],
+) -> list[dict[str, Any]]:
+    if isinstance(actions, Mapping):
+        action_list = [action for group in actions.values() for action in group]
+    else:
+        action_list = list(actions)
+    return [
+        {
+            "action_id": action.action_id,
+            "category": action.category.value,
+            "impact_level": action.impact.value,
+            "base_text": action.text,
+            "why": action.why,
+        }
+        for action in action_list
+    ]
+
+
 def build_payload(
     location: str | Any,
     aqi: int,
@@ -161,56 +216,10 @@ def build_payload(
     actions: Sequence[Action] | Mapping[str, Sequence[Action]],
 ) -> dict[str, Any]:
     """Build the compact, injection-safe model payload."""
-    place_name = (
-        location
-        if isinstance(location, str)
-        else ", ".join(
-            part
-            for part in (
-                getattr(location, "name", ""),
-                getattr(location, "region", ""),
-                getattr(location, "country", ""),
-            )
-            if part
-        )
-    )
-    if isinstance(lifestyle, Mapping):
-        lifestyle_payload = {
-            "commute": _value(lifestyle.get("commute", lifestyle.get("commute_mode", ""))),
-            "cooking_fuel": _value(lifestyle.get("cooking_fuel", "")),
-            "has_purifier": bool(lifestyle.get("has_purifier", False)),
-            "budget": _value(lifestyle.get("budget", "")),
-        }
-    else:
-        lifestyle_payload = {
-            "commute": _value(
-                getattr(lifestyle, "commute_mode", getattr(lifestyle, "commute", ""))
-            ),
-            "cooking_fuel": _value(getattr(lifestyle, "cooking_fuel", "")),
-            "has_purifier": bool(getattr(lifestyle, "has_purifier", False)),
-            "budget": _value(getattr(lifestyle, "budget", "")),
-        }
-
-    if isinstance(windows, Mapping):
-        best = windows.get("best")
-        worst = windows.get("worst")
-    else:
-        best = getattr(windows, "best", None)
-        worst = getattr(windows, "worst", None)
-    if isinstance(actions, Mapping):
-        action_list = [action for group in actions.values() for action in group]
-    else:
-        action_list = list(actions)
-    action_payload = [
-        {
-            "action_id": action.action_id,
-            "category": action.category.value,
-            "impact_level": action.impact.value,
-            "base_text": action.text,
-            "why": action.why,
-        }
-        for action in action_list
-    ]
+    place_name = _location_name(location)
+    lifestyle_payload = _lifestyle_payload(lifestyle)
+    best, worst = _window_values(windows)
+    action_payload = _action_payload(actions)
     risk_label = risk.label if hasattr(risk, "label") else str(risk)
     return {
         "language": "en",

@@ -47,9 +47,7 @@ async def enforce_plan_rate_limit(request: Request) -> None:
         raise RateLimitExceeded
 
 
-def create_app() -> FastAPI:
-    """Create and configure the AirWise application."""
-    app = FastAPI(title="AirWise")
+def _configure_app_state(app: FastAPI) -> None:
     settings = get_settings()
     app.state.rate_limiter = SlidingWindowRateLimiter(settings.rate_limit_per_minute)
     app.state.planner_dependencies = PlannerDependencies(
@@ -58,9 +56,14 @@ def create_app() -> FastAPI:
         llm_client=make_gemini_client(settings),
         settings=settings,
     )
+
+
+def _mount_static_files(app: FastAPI) -> None:
     STATIC_DIR.mkdir(parents=True, exist_ok=True)
     app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
 
+
+def _register_security_middleware(app: FastAPI) -> None:
     @app.middleware("http")
     async def add_security_headers(
         request: Request, call_next: RequestResponseEndpoint
@@ -81,6 +84,8 @@ def create_app() -> FastAPI:
         )
         return response
 
+
+def _register_domain_error_handlers(app: FastAPI) -> None:
     @app.exception_handler(RequestValidationError)
     async def validation_error(_: Request, __: RequestValidationError) -> JSONResponse:
         return _error_response(422, "validation_error", "Request validation failed")
@@ -97,11 +102,15 @@ def create_app() -> FastAPI:
     async def rate_limited(_: Request, __: RateLimitExceeded) -> JSONResponse:
         return _error_response(429, "rate_limited", "Too many plan requests; try again shortly")
 
+
+def _register_unexpected_error_handler(app: FastAPI) -> None:
     @app.exception_handler(Exception)
     async def unexpected_error(_: Request, __: Exception) -> JSONResponse:
         logger.error("internal_error")
         return _error_response(500, "internal_error", "An unexpected error occurred")
 
+
+def _register_routes(app: FastAPI) -> None:
     @app.get("/api/health")
     async def health() -> dict[str, str]:
         return {"status": "ok"}
@@ -118,6 +127,16 @@ def create_app() -> FastAPI:
     async def index() -> FileResponse:
         return FileResponse(STATIC_DIR / "index.html")
 
+
+def create_app() -> FastAPI:
+    """Create and configure the AirWise application."""
+    app = FastAPI(title="AirWise")
+    _configure_app_state(app)
+    _mount_static_files(app)
+    _register_security_middleware(app)
+    _register_domain_error_handlers(app)
+    _register_unexpected_error_handler(app)
+    _register_routes(app)
     return app
 
 
